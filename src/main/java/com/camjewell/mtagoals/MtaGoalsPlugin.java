@@ -19,6 +19,7 @@ import net.runelite.api.gameval.InventoryID;
 import net.runelite.api.gameval.ItemID;
 import net.runelite.api.widgets.Widget;
 import net.runelite.client.Notifier;
+import net.runelite.client.callback.ClientThread;
 import net.runelite.client.config.ConfigManager;
 import net.runelite.client.eventbus.Subscribe;
 import net.runelite.client.events.ConfigChanged;
@@ -125,6 +126,9 @@ public class MtaGoalsPlugin extends Plugin
 	private Client client;
 
 	@Inject
+	private ClientThread clientThread;
+
+	@Inject
 	private MtaGoalsConfig config;
 
 	@Inject
@@ -168,7 +172,8 @@ public class MtaGoalsPlugin extends Plugin
 		resetRoomRates();
 		lastRoom = null;
 		graveyardCapacitySnapshot = -1;
-		refresh();
+		// startUp runs on the Swing thread, but refresh reads the player and widgets.
+		clientThread.invokeLater(this::refresh);
 	}
 
 	@Override
@@ -207,7 +212,8 @@ public class MtaGoalsPlugin extends Plugin
 		{
 			return;
 		}
-		refresh();
+		// Changes made in the settings panel are posted on the Swing thread.
+		clientThread.invokeLater(this::refresh);
 	}
 
 	Goal getGoal()
