@@ -101,6 +101,8 @@ public class MtaGoalsPlugin extends Plugin
 
 	private static final int ALCHEMIST_GOLD_PER_POINT = 100;
 
+	private static final int INVENTORY_SIZE = 28;
+
 	/**
 	 * The Alchemist's Playground pays out in a room-specific "training gold" currency, not real
 	 * Coins (995) - confirmed via Widget Inspector: the inventory slot displaying "Coins" was
@@ -153,7 +155,7 @@ public class MtaGoalsPlugin extends Plugin
 	private final List<Deque<Integer>> roomRateWindows = newRoomRateWindows();
 
 	private PizazzRoom lastRoom = null;
-	private int graveyardCapacitySnapshot = -1;
+	private int graveyardCapacity = -1;
 
 	@Provides
 	MtaGoalsConfig provideConfig(ConfigManager configManager)
@@ -171,7 +173,7 @@ public class MtaGoalsPlugin extends Plugin
 		previouslyMetThreshold = false;
 		resetRoomRates();
 		lastRoom = null;
-		graveyardCapacitySnapshot = -1;
+		graveyardCapacity = -1;
 		// startUp runs on the Swing thread, but refresh reads the player and widgets.
 		clientThread.invokeLater(this::refresh);
 	}
@@ -192,7 +194,7 @@ public class MtaGoalsPlugin extends Plugin
 			readingFromHud = false;
 			resetRoomRates();
 			lastRoom = null;
-			graveyardCapacitySnapshot = -1;
+			graveyardCapacity = -1;
 		}
 	}
 
@@ -244,53 +246,54 @@ public class MtaGoalsPlugin extends Plugin
 	private void refresh()
 	{
 		updateCurrentPoints();
-		updateGraveyardCapacitySnapshot();
+		updateGraveyardCapacity();
 		goal.recalculate(config, currentPoints);
 		checkThresholdNotification();
 	}
 
 	/**
-	 * Snapshots free inventory capacity once, right when the player enters the Creature
-	 * Graveyard, rather than re-scanning every tick. The inventory cycles full/empty
-	 * continuously during actual play (fill with fruit, deposit, repeat), so a live per-tick
-	 * scan would need to correctly identify the fruit item to exclude it from "reserved" slots -
-	 * a snapshot on entry sidesteps that entirely, since it's taken before any fruit is held.
+	 * Tracks the most free inventory slots seen during the current Creature Graveyard visit. The
+	 * inventory cycles full/empty continuously during actual play (fill with fruit, deposit,
+	 * repeat), so the live count alone would swing constantly; the visit's maximum stays steady
+	 * while still correcting itself if the player walked in with a full inventory.
 	 */
-	private void updateGraveyardCapacitySnapshot()
+	private void updateGraveyardCapacity()
 	{
 		PizazzRoom room = currentRoom();
-		if (room == PizazzRoom.GRAVEYARD && lastRoom != PizazzRoom.GRAVEYARD)
+		if (room == PizazzRoom.GRAVEYARD)
 		{
-			graveyardCapacitySnapshot = countEmptyInventorySlots();
+			if (lastRoom != PizazzRoom.GRAVEYARD)
+			{
+				graveyardCapacity = -1;
+			}
+			graveyardCapacity = Math.max(graveyardCapacity, countEmptyInventorySlots());
 		}
 		lastRoom = room;
 	}
 
 	/**
-	 * @return the free-inventory-capacity snapshot taken on entering the Creature Graveyard this
-	 * visit, or 0 if the player hasn't been in the room yet this session.
+	 * @return the most free inventory slots seen during the latest Creature Graveyard visit, or -1
+	 * if it isn't known yet this session.
 	 */
 	int getGraveyardCapacity()
 	{
-		return Math.max(graveyardCapacitySnapshot, 0);
+		return graveyardCapacity;
 	}
 
+	/**
+	 * Counts from the filled slots, since the container can be shorter than the full inventory
+	 * and leave out trailing empty slots.
+	 *
+	 * @return the number of free inventory slots, or -1 if the inventory isn't loaded
+	 */
 	private int countEmptyInventorySlots()
 	{
 		ItemContainer inventory = client.getItemContainer(InventoryID.INV);
 		if (inventory == null)
 		{
-			return 0;
+			return -1;
 		}
-		int empty = 0;
-		for (Item item : inventory.getItems())
-		{
-			if (item.getId() == -1)
-			{
-				empty++;
-			}
-		}
-		return empty;
+		return INVENTORY_SIZE - inventory.count();
 	}
 
 	private void updateCurrentPoints()

@@ -37,8 +37,8 @@ reward-tracking overlay.
     averaged over the cycle).
   - **Alchemist**: items remaining to alch, netting out training gold
     already held but not yet deposited (30 gold/alch, 100 gold/point).
-  - **Graveyard**: inventories remaining, using a free-inventory-capacity
-    snapshot taken when you enter the room (not a live scan, since the
+  - **Graveyard**: inventories remaining, using the most free
+    inventory slots seen during your visit (not the live count, since the
     inventory cycles full/empty continuously during play) and the fruit
     picked in the **Graveyard fruit** dropdown (bananas: 16/point, peaches:
     8/point).

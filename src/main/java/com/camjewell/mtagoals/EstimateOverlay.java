@@ -16,7 +16,7 @@ import net.runelite.client.ui.overlay.components.LineComponent;
  * Estimates how much longer it'll take to reach the tracked reward goal, per room. Telekinetic,
  * Alchemist and Graveyard each have a fixed points-per-action rate the game defines, so they're
  * shown as an exact action count (Alchemist also nets out held un-deposited training gold;
- * Graveyard uses a free-inventory-capacity snapshot from room entry) - optionally followed by a
+ * Graveyard uses the most free inventory slots seen during the visit) - optionally followed by a
  * "(~X min)"/"(~X.Y hr)" real-world time estimate from this session's observed pace in that
  * room, since how fast a player completes each action varies by skill. Enchantment has no fixed
  * rate at all (it depends on spell level, dragonstone luck and playstyle), so it's shown as an
@@ -131,9 +131,9 @@ class EstimateOverlay extends OverlayPanel
 	}
 
 	/**
-	 * Uses the free-inventory-capacity snapshot the plugin took when the player entered the
-	 * Creature Graveyard (rather than assuming a fixed inventory size or re-scanning the
-	 * inventory live), since the inventory cycles full/empty continuously during actual play.
+	 * Uses the most free inventory slots the plugin has seen during the Creature Graveyard visit
+	 * (rather than assuming a fixed inventory size or using the live count), since the inventory
+	 * cycles full/empty continuously during actual play.
 	 */
 	private void addGraveyardRow(Goal goal)
 	{
@@ -151,10 +151,17 @@ class EstimateOverlay extends OverlayPanel
 		}
 
 		int availableSlots = plugin.getGraveyardCapacity();
-		int pointsPerInventory = availableSlots / config.graveyardFruit().fruitPerPoint();
-		if (pointsPerInventory <= 0)
+		if (availableSlots < 0)
 		{
 			addRow("Graveyard:", "visit the room first", Color.GRAY, false);
+			return;
+		}
+
+		int fruitPerPoint = config.graveyardFruit().fruitPerPoint();
+		int pointsPerInventory = availableSlots / fruitPerPoint;
+		if (pointsPerInventory <= 0)
+		{
+			addRow("Graveyard:", "need " + fruitPerPoint + " free slots", Color.GRAY, false);
 			return;
 		}
 
